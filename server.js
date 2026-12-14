@@ -17,7 +17,8 @@ import { DEMO, DEMO_PRESETS, isDemoAccount, demoPublishGist } from './src/demo.j
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const BASE_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
-const LOGIN_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+const DUPLICATE_WINDOW_MS = 10000;
+const LOGIN_RE =/^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
@@ -106,32 +107,68 @@ app.post('/api/verifications', (req, res) => {
   if (!LOGIN_RE.test(login)) return res.status(400).json({ error: 'A valid GitHub username is required.' });
   if (claimedTimezone && !isValidTimezone(claimedTimezone)) return res.status(400).json({ error: 'Unknown timezone. Use an IANA name such as America/New_York.' });
 
+  const candidate = {
+    name,
+    email: String(candidateEmail ?? '').trim().slice(0, 200) || null,
+    githubLogin: login,
+    role: String(role ?? '').trim().slice(0, 120) || null,
+    claimedTimezone: claimedTimezone || null,
+    interviewAt: interviewAt || null,
+  };
+
+  // A repeated submit (double-click, retry on a slow network) returns the link just created.
+  // Creating a second verification for the same person later on still works.
+  const same = JSON.stringify({ ...candidate, githubLogin: login.toLowerCase() });
+  const recent = store.list().find(
+    (x) => Date.now() - new Date(x.createdAt).getTime() < DUPLICATE_WINDOW_MS &&
+      JSON.stringify({ ...x.candidate, githubLogin: x.candidate.githubLogin.toLowerCase() }) === same,
+  );
+  if (recent) return res.status(200).json({ id: recent.id, duplicate: true, ...links(recent.id) });
+
   const id = crypto.randomBytes(6).toString('base64url');
   const v = store.put({
     id,
     token: `provenance-${crypto.randomBytes(5).toString('hex')}`,
     status: 'invited',
     createdAt: new Date().toISOString(),
-    candidate: {
-      name,
-      email: String(candidateEmail ?? '').trim().slice(0, 200) || null,
-      githubLogin: login,
-      role: String(role ?? '').trim().slice(0, 120) || null,
-      claimedTimezone: claimedTimezone || null,
-      interviewAt: interviewAt || null,
-    },
+    candidate,
   });
   runHistory(v);
   res.status(201).json({ id, ...links(id) });
 });
 
-app.get('/api/verifications', (_req, res) => {
-  res.json(
-    store.list().map((v) => {
-      const t = computeTrust(v);
-      return { id: v.id, status: v.status, createdAt: v.createdAt, candidate: v.candidate, score: t.score, band: t.band, complete: t.complete, ...links(v.id) };
-    }),
-  );
+// Candidate list with search, filters and pagination, newest first.
+// ?q= searches name, GitHub username, role and email; ?stage= waiting|in_progress|finished;
+// ?result= Verified|Needs review|High risk|Provisional; ?page= and ?pageSize= (max 50).
+const STAGE = { invited: 'waiting', identity_checked: 'in_progress', in_progress: 'in_progress', grading: 'in_progress', completed: 'finished' };
+const RESULTS = ['Verified', 'Needs review', 'High risk', 'Provisional'];
+const int = (x, fallback) => (Number.isInteger(Number(x)) && Number(x) > 0 ? Number(x) : fallback);
+
+app.get('/api/verifications', (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 100);
+  const stage = Object.values(STAGE).includes(req.query.stage) ? req.query.stage : null;
+  const result = RESULTS.includes(req.query.result) ? req.query.result : null;
+  const pageSize = Math.min(50, int(req.query.pageSize, 10));
+
+  let rows = store.list().map((v) => {
+    const t = computeTrust(v);
+    return { id: v.id, status: v.status, stage: STAGE[v.status] ?? 'in_progress', createdAt: v.createdAt, candidate: v.candidate, score: t.score, band: t.band, complete: t.complete, ...links(v.id) };
+  });
+  const totalAll = rows.length;
+  if (q) {
+    const c = (r) => [r.candidate.name, r.candidate.githubLogin, r.candidate.role, r.candidate.email];
+    rows = rows.filter((r) => c(r).some((s) => s?.toLowerCase().includes(q)));
+  }
+  if (stage) rows = rows.filter((r) => r.stage === stage);
+  // Counts per result for the filter buttons, after search and stage but before the result filter.
+  const counts = Object.fromEntries(RESULTS.map((b) => [b, rows.filter((r) => r.band === b).length]));
+  counts.all = rows.length;
+  if (result) rows = rows.filter((r) => r.band === result);
+
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pages, int(req.query.page, 1));
+  res.json({ items: rows.slice((page - 1) * pageSize, page * pageSize), total, totalAll, page, pages, pageSize, counts });
 });
 
 app.get('/api/verifications/:id/report', (req, res) => {

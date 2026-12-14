@@ -17,54 +17,91 @@
   </header>
 
   <main class="wrap">
-    <section class="hero">
+    <section class="hero hero-tight">
       <h1>Check that candidates wrote the code they show you.</h1>
-      <p>The candidate proves they own their GitHub account, answers quick questions about their own repositories, and fixes a bug planted in one of their own files. You get a score with the reason for every point. No camera or microphone.</p>
+      <p>The candidate proves they own their GitHub account, answers quick questions about their own repositories, and fixes a bug planted in one of their own files. You get a score with the reason for every point.</p>
     </section>
 
-    <div class="grid">
-      <section class="card">
+    <section class="card">
+      <form id="createForm" autocomplete="off">
         <h2>Verify a candidate</h2>
-        <div id="demoBar" class="notice warn mt" hidden>
-          <p class="small"><b>Demo mode.</b> These two GitHub accounts are fictional and built in, so the demo works offline. Any other username uses real GitHub.</p>
-          <div id="demoPresets" class="demo-presets"></div>
-          <button class="btn sm ghost danger mt" id="demoReset" type="button">Delete all demo candidates</button>
+        <div class="form-row">
+          <div>
+            <label for="candidateName">Name</label>
+            <input id="candidateName" name="candidateName" required maxlength="100" placeholder="Priya Raman">
+          </div>
+          <div>
+            <label for="githubLogin">GitHub username</label>
+            <input id="githubLogin" name="githubLogin" required placeholder="priyaraman">
+          </div>
+          <div>
+            <label for="claimedTimezone">Where they say they live <span class="muted">(timezone)</span></label>
+            <input id="claimedTimezone" name="claimedTimezone" list="tzlist" placeholder="America/New_York">
+            <datalist id="tzlist"></datalist>
+          </div>
+          <div class="form-action">
+            <button class="btn primary" type="submit">Create candidate link</button>
+          </div>
         </div>
-        <form id="createForm" autocomplete="off">
-          <label for="candidateName">Name</label>
-          <input id="candidateName" name="candidateName" required maxlength="100" placeholder="Priya Raman">
 
-          <label for="githubLogin">GitHub username</label>
-          <input id="githubLogin" name="githubLogin" required placeholder="priyaraman">
+        <details class="more">
+          <summary>More details <span class="muted">(optional: email, role, interview time)</span></summary>
+          <div class="form-row three">
+            <div>
+              <label for="candidateEmail">Email</label>
+              <input id="candidateEmail" name="candidateEmail" type="email" placeholder="priya@example.com">
+            </div>
+            <div>
+              <label for="role">Role</label>
+              <input id="role" name="role" placeholder="Senior Backend Engineer">
+            </div>
+            <div>
+              <label for="interviewAt">Interview time <span class="muted">(for the calendar invite)</span></label>
+              <input id="interviewAt" name="interviewAt" type="datetime-local">
+            </div>
+          </div>
+        </details>
+        <p id="formError" class="small" style="color:var(--risk)" hidden></p>
+      </form>
 
-          <label for="candidateEmail">Email <span class="muted">(optional)</span></label>
-          <input id="candidateEmail" name="candidateEmail" type="email" placeholder="priya@example.com">
+      <div id="demoBar" class="demo-bar" hidden>
+        <span class="small"><b>Demo mode.</b> Fill in a fictional account:</span>
+        <span id="demoPresets" class="row"></span>
+        <span class="spacer"></span>
+        <button class="btn sm ghost danger" id="demoReset" type="button">Delete all demo candidates</button>
+      </div>
 
-          <label for="role">Role <span class="muted">(optional)</span></label>
-          <input id="role" name="role" placeholder="Senior Backend Engineer">
+      <div id="created" class="mt" hidden></div>
+    </section>
 
-          <label for="claimedTimezone">Where the candidate says they live <span class="muted">(timezone)</span></label>
-          <input id="claimedTimezone" name="claimedTimezone" list="tzlist" placeholder="America/New_York">
-          <datalist id="tzlist"></datalist>
-
-          <label for="interviewAt">Interview time <span class="muted">(for the calendar invite)</span></label>
-          <input id="interviewAt" name="interviewAt" type="datetime-local">
-
-          <div class="row mt"><button class="btn primary" type="submit">Create candidate link</button></div>
-          <p id="formError" class="small" style="color:var(--risk)" hidden></p>
-        </form>
-
-        <div id="created" class="mt" hidden></div>
-      </section>
-
-      <section class="card">
-        <h2>Candidates</h2>
-        <table class="candidates">
-          <thead><tr><th>Candidate</th><th>Stage</th><th>Result</th><th></th></tr></thead>
-          <tbody id="list"><tr><td colspan="4" class="empty">No candidates yet. Create a link on the left and send it to your first candidate.</td></tr></tbody>
-        </table>
-      </section>
-    </div>
+    <section class="card">
+      <div class="list-head">
+        <h2>Candidates <span id="totalAll" class="muted small"></span></h2>
+        <input id="search" type="search" placeholder="Search name, GitHub username, role or email" aria-label="Search candidates">
+      </div>
+      <div class="filters">
+        <div id="resultFilter" class="segmented" role="group" aria-label="Filter by result"></div>
+        <label class="inline" for="stageFilter">Stage
+          <select id="stageFilter">
+            <option value="">Any stage</option>
+            <option value="waiting">Link sent</option>
+            <option value="in_progress">Working on it</option>
+            <option value="finished">Finished</option>
+          </select>
+        </label>
+      </div>
+      <table class="candidates">
+        <thead><tr><th>Candidate</th><th>Stage</th><th>Result</th><th>Created</th><th></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <div class="pager" id="pager" hidden>
+        <span id="pageInfo" class="small muted"></span>
+        <span class="row">
+          <button class="btn sm" id="prevPage" type="button">Previous</button>
+          <button class="btn sm" id="nextPage" type="button">Next</button>
+        </span>
+      </div>
+    </section>
   </main>
   <footer class="privacy">Provenance keeps counts of session activity only: no video, audio, face, voice or keystroke log. You can delete any candidate's data from their report.</footer>
   <script type="module" src="/js/recruiter.js"></script>

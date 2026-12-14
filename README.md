@@ -93,7 +93,7 @@ Run `npm run demo`. Every step below also works with real GitHub accounts.
 | Method | Path | |
 |---|---|---|
 | `POST` | `/api/verifications` | Create (`candidateName`, `githubLogin`, `candidateEmail?`, `role?`, `claimedTimezone?`, `interviewAt?`) |
-| `GET` | `/api/verifications` | List with scores |
+| `GET` | `/api/verifications` | List with scores, newest first. Query: `q` (search), `result` (`Verified`, `Needs review`, `High risk`, `Provisional`), `stage` (`waiting`, `in_progress`, `finished`), `page`, `pageSize` (max 50) |
 | `GET` | `/api/verifications/:id/report` | Full report with trust breakdown (for the ATS) |
 | `GET` | `/api/verifications/:id/invite.ics` | Calendar invite |
 | `GET` | `/badge/:id.svg` | Status badge |
