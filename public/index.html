@@ -3,71 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Provenance: Recruiter console</title>
+  <title>Provenance: Candidates</title>
+  <link rel="preload" href="/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">◆</span> Provenance</div>
-    <nav>Recruiter console</nav>
+    <div class="brand">Provenance</div>
     <span class="spacer"></span>
-    <span id="health" class="pill">checking…</span>
+    <span id="health" class="small muted">Checking the server…</span>
   </header>
 
   <main class="wrap">
     <section class="hero">
-      <h1>Prove the candidate wrote their own code.</h1>
-      <p>Provenance confirms the candidate controls their GitHub account and checks their commit history for signs of fabrication. Then it gives them a 10-minute live task generated from <em>their own repository</em>. You get a trust score in which every point has a stated reason. No camera, microphone or biometric data is collected.</p>
+      <h1>Check that candidates wrote the code they show you.</h1>
+      <p>The candidate proves they own their GitHub account, answers quick questions about their own repositories, and fixes a bug planted in one of their own files. You get a score with the reason for every point. No camera or microphone.</p>
     </section>
 
     <div class="grid">
       <section class="card">
-        <h2>New verification</h2>
-        <div id="demoBar" class="notice warn" hidden>
-          <b>Demo mode.</b> <span class="small">GitHub data for these fictional accounts is built in, so the demo works offline and never hits rate limits. Any other username uses real GitHub.</span>
-          <div id="demoPresets" class="demo-presets mt"></div>
-          <div class="row mt"><button class="btn sm ghost danger" id="demoReset" type="button">Reset demo (delete all demo candidates)</button></div>
+        <h2>Verify a candidate</h2>
+        <div id="demoBar" class="notice warn mt" hidden>
+          <p class="small"><b>Demo mode.</b> These two GitHub accounts are fictional and built in, so the demo works offline. Any other username uses real GitHub.</p>
+          <div id="demoPresets" class="demo-presets"></div>
+          <button class="btn sm ghost danger mt" id="demoReset" type="button">Delete all demo candidates</button>
         </div>
         <form id="createForm" autocomplete="off">
-          <label for="candidateName">Candidate name *</label>
-          <input id="candidateName" name="candidateName" required maxlength="100" placeholder="Ada Lovelace">
+          <label for="candidateName">Name</label>
+          <input id="candidateName" name="candidateName" required maxlength="100" placeholder="Priya Raman">
 
-          <label for="githubLogin">GitHub username *</label>
-          <input id="githubLogin" name="githubLogin" required placeholder="octocat">
+          <label for="githubLogin">GitHub username</label>
+          <input id="githubLogin" name="githubLogin" required placeholder="priyaraman">
 
-          <label for="candidateEmail">Email</label>
-          <input id="candidateEmail" name="candidateEmail" type="email" placeholder="ada@example.com">
+          <label for="candidateEmail">Email <span class="muted">(optional)</span></label>
+          <input id="candidateEmail" name="candidateEmail" type="email" placeholder="priya@example.com">
 
-          <label for="role">Role</label>
+          <label for="role">Role <span class="muted">(optional)</span></label>
           <input id="role" name="role" placeholder="Senior Backend Engineer">
 
-          <label for="claimedTimezone">Candidate's stated location (timezone)</label>
+          <label for="claimedTimezone">Where the candidate says they live <span class="muted">(timezone)</span></label>
           <input id="claimedTimezone" name="claimedTimezone" list="tzlist" placeholder="America/New_York">
           <datalist id="tzlist"></datalist>
 
-          <label for="interviewAt">Interview time (for the calendar invite)</label>
+          <label for="interviewAt">Interview time <span class="muted">(for the calendar invite)</span></label>
           <input id="interviewAt" name="interviewAt" type="datetime-local">
 
-          <div class="row mt"><button class="btn primary" type="submit">Create verification link</button></div>
-          <p id="formError" class="small" style="color:var(--bad)" hidden></p>
+          <div class="row mt"><button class="btn primary" type="submit">Create candidate link</button></div>
+          <p id="formError" class="small" style="color:var(--risk)" hidden></p>
         </form>
 
         <div id="created" class="mt" hidden></div>
       </section>
 
       <section class="card">
-        <div class="row" style="justify-content:space-between">
-          <h2 style="margin:0">Candidates</h2>
-          <span class="muted small">Updates automatically</span>
-        </div>
-        <table class="mt">
-          <thead><tr><th>Candidate</th><th>Status</th><th>Trust</th><th></th></tr></thead>
-          <tbody id="list"><tr><td colspan="4" class="muted">No verifications yet.</td></tr></tbody>
+        <h2>Candidates</h2>
+        <table class="candidates">
+          <thead><tr><th>Candidate</th><th>Stage</th><th>Result</th><th></th></tr></thead>
+          <tbody id="list"><tr><td colspan="4" class="empty">No candidates yet. Create a link on the left and send it to your first candidate.</td></tr></tbody>
         </table>
       </section>
     </div>
   </main>
-  <footer class="privacy">Provenance stores aggregate session counts only: no video, audio, face, voice or keystroke logs. Every report can be deleted with one click.</footer>
+  <footer class="privacy">Provenance keeps counts of session activity only: no video, audio, face, voice or keystroke log. You can delete any candidate's data from their report.</footer>
   <script type="module" src="/js/recruiter.js"></script>
 </body>
 </html>

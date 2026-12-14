@@ -106,7 +106,7 @@ function renderGutter() {
 function msg(el, text, tone) {
   el.hidden = !text;
   el.textContent = text ?? '';
-  el.style.color = tone === 'bad' ? 'var(--bad)' : tone === 'good' ? 'var(--good)' : 'var(--muted)';
+  el.style.color = tone === 'bad' ? 'var(--risk)' : tone === 'good' ? 'var(--verified)' : 'var(--graphite)';
 }
 
 function startTask(data) {
@@ -116,14 +116,20 @@ function startTask(data) {
   tStart = performance.now();
 
   $('#taskRepo').textContent = task.repo;
-  $('#fileBar').textContent = `${task.path}  ·  lines ${task.startLine}–${task.startLine + task.code.split('\n').length - 1}${task.functionName ? `  ·  ${task.functionName}` : ''}`;
+  $('#fileBar').textContent = `${task.path}, lines ${task.startLine} to ${task.startLine + task.code.split('\n').length - 1}${task.functionName ? `, in ${task.functionName}` : ''}`;
   $('#taskHint').innerHTML = `<b>Bug report:</b> ${esc(task.hint)}`;
   $('#questionLabel').textContent = task.question;
-  $('#code').value = task.code;
+  const code = $('#code');
+  code.value = task.code;
   lastSeen.code = task.code;
   renderGutter();
   show('task');
-  $('#code').focus();
+  // Start at the top of the snippet: a plain focus() puts the caret, and the scroll, at the end.
+  code.setSelectionRange(0, 0);
+  code.scrollTop = 0;
+  $('#gutter').scrollTop = 0;
+  code.focus({ preventScroll: true });
+  $('#step-task').scrollIntoView({ block: 'start' });
 
   timerHandle = setInterval(tick, 250);
   tick();
@@ -143,7 +149,7 @@ async function submit(auto = false) {
   submitting = true;
   clearInterval(timerHandle);
   $('#submitBtn').disabled = true;
-  msg($('#submitMsg'), auto ? "Time's up. Submitting…" : 'Submitting and grading…');
+  msg($('#submitMsg'), auto ? "Time is up. Submitting your fix…" : 'Submitting your fix…');
   try {
     await api(`/api/verifications/${id}/submit`, {
       method: 'POST',
@@ -189,7 +195,7 @@ $('#verifyBtn').addEventListener('click', async () => {
   try {
     const r = await api(`/api/verifications/${id}/ownership`, { method: 'POST', body: {} });
     if (r.proven) {
-      msg($('#identityMsg'), `Verified via your ${r.method}.`, 'good');
+      msg($('#identityMsg'), `Confirmed through your ${r.method}.`, 'good');
       setTimeout(() => show('brief'), 600);
     } else {
       msg($('#identityMsg'), r.message, 'bad');
@@ -322,7 +328,7 @@ async function init() {
       $('#demoGistBtn').disabled = true;
       try {
         await api(`/api/demo/publish-gist/${id}`, { method: 'POST', body: {} });
-        msg($('#identityMsg'), 'Gist published (simulated). Now click Verify account.', 'good');
+        msg($('#identityMsg'), 'Gist published. Now select Check my account.', 'good');
       } catch (err) {
         $('#demoGistBtn').disabled = false;
         msg($('#identityMsg'), err.message, 'bad');

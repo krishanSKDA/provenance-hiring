@@ -37,17 +37,18 @@ export function buildIcs({ id, candidateName, role, interviewAt, candidateUrl, r
   ].join('\r\n');
 }
 
-const BAND_COLOR = { Verified: '#16a34a', 'Needs review': '#d97706', 'High risk': '#dc2626', Provisional: '#64748b' };
+// Same verdict inks as the report.
+const BAND_COLOR = { Verified: '#1d6b4a', 'Needs review': '#946000', 'High risk': '#a8321f', Provisional: '#586271' };
 
 export function badgeSvg(trust) {
-  const left = 'proof of work';
-  const right = trust ? `${trust.band}${trust.complete ? ` · ${trust.score}` : ''}` : 'pending';
+  const left = 'Provenance';
+  const right = trust ? (trust.complete ? `${trust.band}, ${trust.score}` : 'in progress') : 'pending';
   const color = BAND_COLOR[trust?.band] ?? BAND_COLOR.Provisional;
   const lw = 7 * left.length + 20;
   const rw = 7 * right.length + 20;
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${lw + rw}" height="20" role="img" aria-label="${esc(left)}: ${esc(right)}">
-<rect width="${lw}" height="20" rx="3" fill="#1e293b"/><rect x="${lw}" width="${rw}" height="20" rx="3" fill="${color}"/>
+<rect width="${lw}" height="20" rx="3" fill="#1b2433"/><rect x="${lw}" width="${rw}" height="20" rx="3" fill="${color}"/>
 <rect x="${lw}" width="4" height="20" fill="${color}"/>
 <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
 <text x="${lw / 2}" y="14">${esc(left)}</text><text x="${lw + rw / 2}" y="14">${esc(right)}</text></g></svg>`;

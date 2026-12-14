@@ -95,7 +95,7 @@ export function computeTrust(v) {
   if (v.identity?.proven) {
     identity.push(signal(15, 'good', `Controls the GitHub account @${v.candidate.githubLogin}`, `The one-time token was found in the account's ${v.identity.method}.`));
   } else if (v.identity?.checked) {
-    identity.push(signal(-25, 'bad', 'Control of the GitHub account was NOT proven', 'The candidate skipped the token challenge. Anyone can claim a public profile.'));
+    identity.push(signal(-25, 'bad', 'Control of the GitHub account was not proven', 'The candidate skipped the token challenge. Anyone can claim a public profile.'));
   }
 
   const sections = [

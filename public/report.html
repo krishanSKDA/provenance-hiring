@@ -4,21 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Provenance: Trust report</title>
+  <link rel="preload" href="/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">◆</span> Provenance</div>
-    <nav><a href="/" style="color:inherit">Recruiter console</a> / Trust report</nav>
+    <div class="brand">Provenance</div>
+    <nav><a href="/">All candidates</a></nav>
     <span class="spacer"></span>
-    <span id="live" class="pill" hidden><span class="spinner" style="width:10px;height:10px"></span> live</span>
+    <span id="live" class="small muted" hidden><span class="spinner"></span> Updating as the candidate works</span>
   </header>
   <main class="wrap">
-    <div id="loading" class="card"><span class="spinner"></span> Loading report…</div>
+    <div id="loading" class="muted"><span class="spinner"></span> Loading the report…</div>
     <div id="fatal" class="notice bad" hidden></div>
     <div id="report" hidden></div>
   </main>
-  <footer class="privacy">No camera, microphone, face or voice data is collected. Session telemetry is stored as aggregate counts only.</footer>
+  <footer class="privacy">No camera, microphone, face or voice data is collected. Session activity is stored as counts only.</footer>
   <script type="module" src="/js/report.js"></script>
 </body>
 </html>

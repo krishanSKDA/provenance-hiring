@@ -106,6 +106,7 @@ test('ics invite is well-formed', () => {
 });
 
 test('badge escapes and colors by band', () => {
-  assert.match(badgeSvg({ band: 'High risk', score: 12, complete: true }), /#dc2626/);
+  assert.match(badgeSvg({ band: 'High risk', score: 12, complete: true }), /#a8321f/);
+  assert.match(badgeSvg({ band: 'High risk', score: 12, complete: true }), /High risk, 12/);
   assert.match(badgeSvg(null), /pending/);
 });

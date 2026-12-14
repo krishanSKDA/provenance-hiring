@@ -1,47 +1,57 @@
 import { $, esc, api, copyButton } from './common.js';
 
 const id = location.pathname.split('/').pop();
-const COLORS = { Verified: 'var(--good)', 'Needs review': 'var(--warn)', 'High risk': 'var(--bad)', Provisional: 'var(--muted)' };
-const STATUS = { invited: 'Invited', identity_checked: 'Account checked', in_progress: 'Task in progress', grading: 'Grading', completed: 'Completed' };
-
-function gauge(score, band) {
-  const r = 74;
-  const c = 2 * Math.PI * r;
-  return `<div class="gauge"><svg width="170" height="170" viewBox="0 0 170 170">
-    <circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/>
-    <circle cx="85" cy="85" r="${r}" fill="none" stroke="${COLORS[band]}" stroke-width="12" stroke-linecap="round"
-      stroke-dasharray="${(c * score) / 100} ${c}"/></svg>
-    <div class="val"><div><b>${score}</b><span class="muted small">/ 100</span></div></div></div>`;
-}
-
-const reasonList = (reasons) =>
-  reasons.length
-    ? `<ul class="reasons">${reasons
-        .map((r) => `<li><span class="impact ${r.severity}">${r.impact > 0 ? '+' : ''}${r.impact}</span>
-          <div><div class="label">${esc(r.label)}</div><div class="detail">${esc(r.detail)}</div></div></li>`)
-        .join('')}</ul>`
-    : '';
-
+const BAND_CLASS = { Verified: 'verified', 'Needs review': 'review', 'High risk': 'risk', Provisional: 'provisional' };
+const STATUS = { invited: 'Waiting for the candidate', identity_checked: 'Account checked', in_progress: 'Live task in progress', grading: 'Grading', completed: 'Completed' };
 const PENDING = {
-  identity: 'Waiting for the candidate to complete the account check.',
-  history: 'Analyzing public commit history…',
-  recall: 'Waiting for the candidate to answer the recall questions.',
-  live: 'Waiting for the candidate to complete the live task.',
-  session: 'Session signals appear after the live task.',
+  identity: 'waiting for the candidate',
+  history: 'reading commit history',
+  recall: 'waiting for the candidate',
+  live: 'waiting for the candidate',
+  session: 'recorded during the live task',
 };
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+const fmtCode = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+let stamped = false;
 
-function sectionCard(s) {
-  let body = reasonList(s.reasons);
-  if (s.error) body = `<div class="notice bad">${esc(s.error)}</div>`;
-  else if (!s.done) body = `<p class="muted">${PENDING[s.id]}</p>`;
-  else if (!s.reasons.length) body = '<p class="muted">No notable signals.</p>';
-  const sum = s.reasons.reduce((a, r) => a + r.impact, 0);
-  return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(s.title)}</h2>
-    ${s.done ? `<span class="impact ${sum > 0 ? 'good' : sum < 0 ? 'bad' : 'info'}">${sum > 0 ? '+' : ''}${sum}</span>` : '<span class="pill">pending</span>'}</div>
-    <div class="mt">${body}</div></section>`;
+// ---------- The seal ----------
+function seal(t) {
+  const cls = BAND_CLASS[t.band] ?? 'provisional';
+  const words = { 'Needs review': ['Needs', 'review'], 'High risk': ['High', 'risk'] }[t.band] ?? [t.band];
+  const animate = t.complete && !stamped;
+  if (t.complete) stamped = true;
+  const wordY = words.length === 2 ? [78, 101] : [91];
+  return `<div class="seal ${cls}${animate ? ' stamp' : ''}" role="img" aria-label="${esc(t.band)}, score ${t.score} of 100">
+    <svg viewBox="0 0 168 168" aria-hidden="true">
+      <defs><path id="ring" d="M84,84 m-63,0 a63,63 0 1,1 126,0 a63,63 0 1,1 -126,0"/></defs>
+      <circle cx="84" cy="84" r="80" fill="none" stroke="currentColor" stroke-width="3"/>
+      <circle cx="84" cy="84" r="73.5" fill="none" stroke="currentColor" stroke-width="1"/>
+      <circle cx="84" cy="84" r="52" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text class="ring-text"><textPath href="#ring" textLength="392" lengthAdjust="spacing">Provenance authorship record • checked on their own code •</textPath></text>
+      ${words.map((w, i) => `<text class="word" x="84" y="${wordY[i]}" text-anchor="middle">${esc(w)}</text>`).join('')}
+      <text class="num" x="84" y="${words.length === 2 ? 123 : 115}" text-anchor="middle">${t.score} of 100</text>
+    </svg></div>`;
 }
 
-// Line diff (LCS) between the snippet shown to the candidate and what they submitted.
+// ---------- The ledger: base, every adjustment, total ----------
+function ledger(t) {
+  const rows = [`<tr class="start"><td>Starting score</td><td class="amt">${t.base}</td></tr>`];
+  for (const s of t.sections) {
+    const state = s.error ? `<span class="pending">: could not run (${esc(s.error)})</span>` : !s.done ? `<span class="pending">: ${PENDING[s.id]}</span>` : '';
+    rows.push(`<tr class="group"><td colspan="2">${esc(s.title)}${state}</td></tr>`);
+    if (s.done && !s.error && !s.reasons.length) rows.push('<tr class="reason"><td class="detail">No notable signals.</td><td class="amt info">0</td></tr>');
+    for (const r of s.reasons) {
+      rows.push(`<tr class="reason"><td><div class="label">${esc(r.label)}</div>${r.detail ? `<div class="detail">${esc(r.detail)}</div>` : ''}</td>
+        <td class="amt ${r.severity}">${signed(r.impact)}</td></tr>`);
+    }
+  }
+  const raw = t.base + t.sections.flatMap((s) => s.reasons).reduce((a, r) => a + r.impact, 0);
+  if (raw !== t.score) rows.push(`<tr class="reason"><td class="detail">The sum is ${raw}; scores are kept between 0 and 100.</td><td></td></tr>`);
+  rows.push(`<tr class="total"><td>${t.complete ? 'Score' : 'Score so far'}</td><td class="amt">${t.score}</td></tr>`);
+  return `<table class="ledger">${rows.join('')}</table>`;
+}
+
+// ---------- Evidence ----------
 function diffLines(a, b) {
   const n = a.length;
   const m = b.length;
@@ -60,142 +70,141 @@ function diffLines(a, b) {
   return out;
 }
 
-function liveCard(v) {
+const KIND = { dependency: 'Dependency', file: 'File location', function: 'Function', repo: 'Repository', commit: 'Commit' };
+
+function recallSection(r) {
+  if (!r || r.skipped || !r.questions?.length) return '';
+  const rows = r.questions.map((q) => {
+    const a = q.response;
+    let result = '<span class="muted">not asked yet</span>';
+    if (q.servedAt && !a) result = '<span class="muted">answering now</span>';
+    if (a) {
+      const secs = `${(a.ms / 1000).toFixed(1)} s`;
+      if (a.timedOut) result = '<span class="pill bad">Ran out of time</span>';
+      else if (a.choice < 0) result = `<span class="pill">Didn't remember</span><div class="small muted">${secs}</div>`;
+      else if (a.correct) result = `<span class="pill good">Correct</span><div class="small muted">${secs}</div>`;
+      else result = `<span class="pill bad">Wrong</span><div class="small muted">${secs}, picked <span class="${q.mono ? 'mono' : ''}">${esc(q.options[a.choice])}</span></div>`;
+      if (a.blurred) result += '<div class="small" style="color:var(--review)">Left the window</div>';
+    }
+    return `<tr><td><div class="small muted">${KIND[q.kind] ?? esc(q.kind)}</div>${fmtCode(q.prompt)}</td>
+      <td class="${q.mono ? 'mono' : ''}">${esc(q.options[q.answer])}</td><td>${result}</td></tr>`;
+  });
+  return `<section class="section"><h2>Rapid recall</h2>
+    <p class="lede">Wrong options come from the candidate's own code (other folders, files and repositories), so the right answer never stands out by style. ${r.timeLimitSec} seconds per question, timed by the server.</p>
+    <table class="rc-table small"><thead><tr><th>Question</th><th>Right answer</th><th>Candidate</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`;
+}
+
+function liveSection(v) {
   const t = v.task;
   if (!t) return '';
   const g = v.grading;
   const bugIdx = t.bugLine - t.startLine;
-  let codeView;
-  if (v.submission) {
-    codeView = diffLines(t.buggySnippet.split('\n'), v.submission.code.replace(/\r\n/g, '\n').split('\n'))
-      .map((d) => `<div class="${d.t === '+' ? 'add' : d.t === '-' ? 'del' : ''} ${d.ai === bugIdx ? 'bugline' : ''}">${d.t} ${esc(d.s)}</div>`)
-      .join('');
-  } else {
-    codeView = t.buggySnippet.split('\n').map((s, i) => `<div class="${i === bugIdx ? 'bugline' : ''}">  ${esc(s)}</div>`).join('');
-  }
+  const codeView = v.submission
+    ? diffLines(t.buggySnippet.split('\n'), v.submission.code.replace(/\r\n/g, '\n').split('\n'))
+        .map((d) => `<div class="${d.t === '+' ? 'add' : d.t === '-' ? 'del' : ''} ${d.ai === bugIdx ? 'bugline' : ''}">${d.t} ${esc(d.s)}</div>`).join('')
+    : t.buggySnippet.split('\n').map((s, i) => `<div class="${i === bugIdx ? 'bugline' : ''}">  ${esc(s)}</div>`).join('');
   const secs = v.submission ? Math.round(v.submission.durationMs / 1000) : null;
-  return `<section class="card">
-    <h2>Live task: what the candidate saw and changed</h2>
+  return `<section class="section"><h2>Live task</h2>
     <dl class="kv">
       <dt>Source</dt><dd><a href="${esc(t.fileUrl)}" target="_blank" rel="noopener" class="mono">${esc(t.repo)}/${esc(t.path)}</a>
-        ${t.fileAuthoredByCandidate ? '<span class="pill good">candidate committed to this file</span>' : '<span class="pill warn">file authorship unconfirmed</span>'}</dd>
-      <dt>Task built by</dt><dd>${t.generator === 'claude' ? 'Claude (it chose the function and the bug)' : 'Deterministic mutation (fallback)'}</dd>
-      <dt>Injected bug</dt><dd>${esc(t.bugDescription)} <span class="muted small">(orange bar in the diff)</span></dd>
-      <dt>Candidate hint</dt><dd>${esc(t.hint)}</dd>
-      ${secs !== null ? `<dt>Time taken</dt><dd>${Math.floor(secs / 60)}m ${secs % 60}s of ${t.timeLimitSec / 60}m</dd>` : ''}
-      ${g ? `<dt>Fix result</dt><dd>${g.fixCorrect ? '<span class="pill good">fixed</span>' : '<span class="pill bad">not fixed</span>'} <span class="muted small">${esc(g.outcome.replace('_', ' '))} · ${esc(g.fixMethod)}</span></dd>` : ''}
+        ${t.fileAuthoredByCandidate ? '<span class="pill good">candidate committed to this file</span>' : '<span class="pill warn">authorship of this file unconfirmed</span>'}</dd>
+      <dt>Built by</dt><dd>${t.generator === 'claude' ? 'Claude, which chose the function and the bug' : 'Rule-based mutation (Claude was not available)'}</dd>
+      <dt>Injected bug</dt><dd>${esc(t.bugDescription)} <span class="muted">Marked with an amber bar below.</span></dd>
+      <dt>Hint shown</dt><dd>${esc(t.hint)}</dd>
+      ${secs !== null ? `<dt>Time taken</dt><dd>${Math.floor(secs / 60)} min ${secs % 60} s of ${t.timeLimitSec / 60} min</dd>` : ''}
+      ${g ? `<dt>Result</dt><dd>${g.fixCorrect ? '<span class="pill good">Fixed</span>' : '<span class="pill bad">Not fixed</span>'} <span class="muted">checked by ${esc(g.fixMethod)}</span></dd>` : ''}
     </dl>
     <div class="diff mt">${codeView}</div>
-    <h3 class="mt" style="font-size:1rem">Design question</h3>
+    <h3 class="mt">Design question</h3>
     <p>${esc(t.question)}</p>
-    ${v.submission ? `<div class="quote">${esc(v.submission.explanation) || '<span class="muted">(no answer)</span>'}</div>` : ''}
-    ${g ? `<p class="small muted">Scored ${g.explanationScore}/5 by ${esc(g.explanationMethod)}. ${esc(g.explanationFeedback ?? '')}</p>` : ''}
-    <details class="mt"><summary class="muted small">Grader rubric</summary><p class="small">${esc(t.rubric)}</p></details>
+    ${v.submission ? `<div class="quote">${esc(v.submission.explanation) || '<span class="muted">No answer given.</span>'}</div>` : ''}
+    ${g ? `<p class="small muted mt">Scored ${g.explanationScore} of 5 by ${esc(g.explanationMethod)}. ${esc(g.explanationFeedback ?? '')}</p>` : ''}
+    <details><summary class="small muted">What a good answer covers</summary><p class="small">${esc(t.rubric)}</p></details>
   </section>`;
 }
 
-const KIND = { dependency: 'Dependency', file: 'File location', function: 'Function', repo: 'Repository', commit: 'Commit' };
-const fmtCode = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
-
-function recallCard(r) {
-  if (!r || r.skipped || !r.questions?.length) return '';
-  const rows = r.questions.map((q) => {
-    const a = q.response;
-    let result = '<span class="pill">not asked yet</span>';
-    if (q.servedAt && !a) result = '<span class="pill">answering…</span>';
-    if (a) {
-      const secs = `${(a.ms / 1000).toFixed(1)}s`;
-      result = a.timedOut
-        ? '<span class="pill bad">ran out of time</span>'
-        : a.choice < 0
-          ? `<span class="pill">didn't remember</span> <span class="muted small">${secs}</span>`
-          : a.correct
-            ? `<span class="pill good">correct</span> <span class="small ${a.ms > 12000 ? 'muted' : ''}">${secs}</span>`
-            : `<span class="pill bad">wrong</span> <span class="muted small">${secs}</span><div class="small muted mt">picked <span class="${q.mono ? 'mono' : ''}">${esc(q.options[a.choice])}</span></div>`;
-      if (a.blurred) result += ' <span class="pill warn">left window</span>';
-    }
-    return `<tr><td><div class="muted small">${KIND[q.kind] ?? q.kind}</div>${fmtCode(q.prompt)}</td>
-      <td class="${q.mono ? 'mono' : ''}">${esc(q.options[q.answer])}</td><td>${result}</td></tr>`;
-  });
-  return `<section class="card"><h2>Rapid recall: questions about their own repositories</h2>
-    <p class="small muted">Decoy answers come from the candidate's own code (other folders, files and repositories), so the right answer never stands out by style. ${r.timeLimitSec}s per question; the server times every answer.</p>
-    <table class="rc-table small mt"><thead><tr><th>Question</th><th>Correct answer</th><th>Candidate</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-  </section>`;
-}
-
-function historyCard(h) {
-  if (!h || h.error) return '';
-  const p = h.profile;
-  const tz = h.timezone;
-  return `<section class="card">
-    <h2>GitHub evidence</h2>
-    <div class="row"><img src="${esc(p.avatar)}" alt="" width="44" height="44" style="border-radius:50%">
-      <div><a href="${esc(p.url)}" target="_blank" rel="noopener"><b>@${esc(p.login)}</b></a> ${p.name ? esc(p.name) : ''}
-      <div class="muted small">Joined ${esc(p.createdAt.slice(0, 10))} · ${p.publicRepos} public repos · ${p.followers} followers${p.location ? ' · ' + esc(p.location) : ''}</div></div></div>
-    <table class="mt small"><thead><tr><th>Recent original repo</th><th>Language</th><th>Commits by candidate</th></tr></thead><tbody>
-      ${h.repos.map((r) => `<tr><td><a href="${esc(r.url)}" target="_blank" rel="noopener" class="mono">${esc(r.name)}</a></td><td>${esc(r.language ?? '-')}</td><td>${r.byCandidate >= 100 ? '100+' : r.byCandidate}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">None</td></tr>'}
-    </tbody></table>
-    ${tz ? `<p class="small mt">Commit timezone: mostly <b class="mono">${esc(tz.dominantOffset)}</b> (${Math.round(tz.dominantShare * 100)}% of ${tz.samples} sampled commits)${tz.claimed ? `. Stated location: <b>${esc(tz.claimed)}</b>, ${Math.round(tz.matchShare * 100)}% match.` : '.'}</p>` : ''}
-  </section>`;
-}
-
-function telemetryCard(t) {
+function sessionSection(t) {
   if (!t) return '';
-  const cv = t.ikiMean ? (t.ikiStd / t.ikiMean).toFixed(2) : '-';
-  return `<section class="card"><h2>Session telemetry <span class="muted small">(aggregates only)</span></h2>
+  const cv = t.ikiMean ? (t.ikiStd / t.ikiMean).toFixed(2) : 'not enough typing';
+  return `<section class="section"><h2>Session</h2>
+    <p class="lede">Counts only. No video, audio or keystroke log was recorded.</p>
     <dl class="kv">
       <dt>Keystrokes</dt><dd>${t.keystrokes}</dd>
-      <dt>Pastes</dt><dd>${t.pasteCount} (code: ${t.codePasteChars} chars, largest ${t.largestPaste}; answer: ${t.explanationPasteChars} chars)</dd>
-      <dt>Text inserted without keystrokes</dt><dd>${t.untypedInsertChars} chars</dd>
-      <dt>Left the window</dt><dd>${t.blurCount}× · ${Math.round(t.hiddenMs / 1000)}s away</dd>
-      <dt>First keystroke</dt><dd>${t.firstKeyMs == null ? '-' : Math.round(t.firstKeyMs / 1000) + 's after start'}</dd>
-      <dt>Typing rhythm variation</dt><dd>${cv} <span class="muted small">(${t.ikiSamples} intervals; human typing is usually above 0.5)</span></dd>
+      <dt>Pasted into the code</dt><dd>${t.codePasteChars} characters, largest paste ${t.largestPaste}</dd>
+      <dt>Pasted into the answer</dt><dd>${t.explanationPasteChars} characters</dd>
+      <dt>Typed without keystrokes</dt><dd>${t.untypedInsertChars} characters</dd>
+      <dt>Left the window</dt><dd>${t.blurCount} times, ${Math.round(t.hiddenMs / 1000)} s away</dd>
+      <dt>First keystroke</dt><dd>${t.firstKeyMs == null ? 'none' : `${Math.round(t.firstKeyMs / 1000)} s after the start`}</dd>
+      <dt>Typing rhythm variation</dt><dd>${cv} <span class="muted">(people usually type above 0.5)</span></dd>
     </dl></section>`;
 }
 
-function integrationCard(v) {
-  const l = v.links;
-  const md = `[![Provenance](${l.badgeUrl})](${l.reportUrl})`;
-  return `<section class="card"><h2>Hiring workflow</h2>
-    <div class="row"><a class="btn sm" href="${esc(l.inviteUrl)}">Calendar invite (.ics)</a>
-      <a class="btn sm" href="${esc(l.atsUrl)}" target="_blank" rel="noopener">ATS JSON</a>
-      <button class="btn sm" id="copyCandidate">Copy candidate link</button>
-      <button class="btn sm" id="reanalyze">Re-run history analysis</button>
-      <button class="btn sm danger" id="deleteBtn">Delete all candidate data</button></div>
-    <p class="small muted mt">ATS webhook: ${v.ats ? (v.ats.sent ? `delivered (HTTP ${v.ats.status})` : `not sent${v.ats.error ? ` (${esc(v.ats.error)})` : ' (ATS_WEBHOOK_URL not set)'}`) : 'fires when the candidate submits'}</p>
-    <label>Verified proof-of-work badge (for an ATS note, DevSpot profile or README)</label>
-    <div class="row"><img src="${esc(l.badgeUrl)}?t=${Date.now()}" alt="badge"></div>
-    <div class="copy mt"><input readonly value="${esc(md)}"><button class="btn sm" id="copyBadge">Copy</button></div>
+function githubSection(h) {
+  if (!h || h.error) return '';
+  const p = h.profile;
+  const tz = h.timezone;
+  return `<section class="section"><h2>GitHub account</h2>
+    <div class="profile"><img src="${esc(p.avatar)}" alt="" width="44" height="44">
+      <div><a href="${esc(p.url)}" target="_blank" rel="noopener"><b>@${esc(p.login)}</b></a>${p.name ? ` ${esc(p.name)}` : ''}
+      <div class="small muted">Joined ${esc(p.createdAt.slice(0, 10))}, ${p.publicRepos} public repositories${p.location ? `, ${esc(p.location)}` : ''}</div></div></div>
+    <table class="small mt"><thead><tr><th>Recent original repository</th><th>Commits by candidate</th></tr></thead><tbody>
+      ${h.repos.map((r) => `<tr><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="muted">${esc(r.language ?? '')}</span></td><td>${r.byCandidate >= 100 ? '100+' : r.byCandidate}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">None</td></tr>'}
+    </tbody></table>
+    ${tz ? `<p class="small mt">Commits are mostly made from <b>${esc(tz.dominantOffset)}</b> (${Math.round(tz.dominantShare * 100)}% of ${tz.samples} sampled).${tz.claimed ? ` ${Math.round(tz.matchShare * 100)}% match the stated location, ${esc(tz.claimed)}.` : ''}</p>` : ''}
   </section>`;
 }
 
+function workflowSection(v) {
+  const l = v.links;
+  const md = `[![Provenance](${l.badgeUrl})](${l.reportUrl})`;
+  const ats = v.ats ? (v.ats.sent ? `Sent to the ATS webhook (HTTP ${v.ats.status}).` : `Not sent to an ATS${v.ats.error ? `: ${esc(v.ats.error)}` : ': no webhook is set up'}.`) : 'Sent to your ATS webhook when the candidate finishes.';
+  return `<section class="section"><h2>Use in your hiring process</h2>
+    <div class="row"><a class="btn sm" href="${esc(l.inviteUrl)}">Download calendar invite</a>
+      <a class="btn sm" href="${esc(l.atsUrl)}" target="_blank" rel="noopener">Open ATS data (JSON)</a>
+      <button class="btn sm" id="copyCandidate">Copy candidate link</button></div>
+    <p class="small muted mt">${ats}</p>
+    <label>Status badge for an ATS note, DevSpot profile or README</label>
+    <img src="${esc(l.badgeUrl)}?t=${Date.now()}" alt="Provenance status badge">
+    <div class="copy mt"><input readonly value="${esc(md)}" aria-label="Badge markdown"><button class="btn sm" id="copyBadge">Copy</button></div>
+    <div class="row mt"><button class="btn sm ghost" id="reanalyze">Check commit history again</button>
+      <button class="btn sm ghost danger" id="deleteBtn">Delete this candidate's data</button></div>
+  </section>`;
+}
+
+// ---------- Page ----------
 function render(v) {
   const t = v.trust;
   const c = v.candidate;
+  const facts = [
+    `<span>${esc(STATUS[v.status] ?? v.status)}</span>`,
+    c.claimedTimezone ? `<span>Says they are in ${esc(c.claimedTimezone)}</span>` : '',
+    v.demoAccount ? '<span class="pill warn">Demo account with simulated GitHub data</span>' : '',
+  ].join('');
+  const evidence = recallSection(v.recall) + liveSection(v) + sessionSection(v.telemetry);
+
   $('#report').innerHTML = `
-    <section class="card report-head">
-      ${gauge(t.score, t.band)}
-      <div>
-        <div class="band" style="color:${COLORS[t.band]}">${esc(t.band)}</div>
-        <h1 style="margin:.2rem 0">${esc(c.name)}</h1>
-        <div class="muted">@${esc(c.githubLogin)}${c.role ? ' · ' + esc(c.role) : ''}${c.claimedTimezone ? ' · states location: ' + esc(c.claimedTimezone) : ''} · <span class="pill">${esc(STATUS[v.status] ?? v.status)}</span>${v.demoAccount ? ' <span class="pill warn" title="Fictional account: GitHub data is built into demo mode">demo account · simulated GitHub data</span>' : ''}</div>
-        ${t.cap ? `<div class="notice warn small mt">${esc(t.cap)}</div>` : ''}
-        ${!t.complete ? '<p class="small muted">This score is provisional: it uses the checks completed so far. It is final when every section is done.</p>' : ''}
-        <h3 class="mt" style="font-size:.95rem">Why this score <span class="muted small">(base ${t.base}, then every adjustment below)</span></h3>
-        ${reasonList(t.topReasons) || '<p class="muted small">No signals yet.</p>'}
+    <article class="record">
+      <header class="record-head">
+        <div>
+          <h1>${esc(c.name)}</h1>
+          <p class="who">@${esc(c.githubLogin)}${c.role ? `, ${esc(c.role)}` : ''}</p>
+          <div class="facts">${facts}</div>
+          ${t.cap ? `<div class="notice warn small mt">${esc(t.cap)}</div>` : ''}
+        </div>
+        ${seal(t)}
+      </header>
+      <div class="record-body">
+        <section><h2>How the score adds up</h2>${ledger(t)}</section>
+        <aside>${githubSection(v.history)}${workflowSection(v)}</aside>
       </div>
-    </section>
-    <div class="sections mt">${t.sections.map(sectionCard).join('')}</div>
-    <div class="sections mt">
-      <div>${recallCard(v.recall) ? recallCard(v.recall) + '<div style="height:1.25rem"></div>' : ''}${liveCard(v)}${telemetryCard(v.telemetry) ? '<div style="height:1.25rem"></div>' + telemetryCard(v.telemetry) : ''}</div>
-      <div>${historyCard(v.history)}<div style="height:1.25rem"></div>${integrationCard(v)}</div>
-    </div>`;
+    </article>
+    ${evidence ? `<article class="record"><div style="padding:2rem 2.5rem 2.25rem">${evidence}</div></article>` : ''}`;
 
   copyButton($('#copyCandidate'), v.links.candidateUrl);
   copyButton($('#copyBadge'), `[![Provenance](${v.links.badgeUrl})](${v.links.reportUrl})`);
   $('#reanalyze').addEventListener('click', async (e) => {
     e.target.disabled = true;
-    e.target.textContent = 'Analyzing…';
+    e.target.textContent = 'Checking commit history…';
     await api(`/api/verifications/${id}/reanalyze`, { method: 'POST' }).catch(() => {});
     load();
   });
