@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provenance: Recruiter console</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◆</span> Provenance</div>
+    <nav>Recruiter console</nav>
+    <span class="spacer"></span>
+    <span id="health" class="pill">checking…</span>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Prove the candidate wrote their own code.</h1>
+      <p>Provenance confirms the candidate controls their GitHub account and checks their commit history for signs of fabrication. Then it gives them a 10-minute live task generated from <em>their own repository</em>. You get a trust score in which every point has a stated reason. No camera, microphone or biometric data is collected.</p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>New verification</h2>
+        <div id="demoBar" class="notice warn" hidden>
+          <b>Demo mode.</b> <span class="small">GitHub data for these fictional accounts is built in, so the demo works offline and never hits rate limits. Any other username uses real GitHub.</span>
+          <div id="demoPresets" class="demo-presets mt"></div>
+          <div class="row mt"><button class="btn sm ghost danger" id="demoReset" type="button">Reset demo (delete all demo candidates)</button></div>
+        </div>
+        <form id="createForm" autocomplete="off">
+          <label for="candidateName">Candidate name *</label>
+          <input id="candidateName" name="candidateName" required maxlength="100" placeholder="Ada Lovelace">
+
+          <label for="githubLogin">GitHub username *</label>
+          <input id="githubLogin" name="githubLogin" required placeholder="octocat">
+
+          <label for="candidateEmail">Email</label>
+          <input id="candidateEmail" name="candidateEmail" type="email" placeholder="ada@example.com">
+
+          <label for="role">Role</label>
+          <input id="role" name="role" placeholder="Senior Backend Engineer">
+
+          <label for="claimedTimezone">Candidate's stated location (timezone)</label>
+          <input id="claimedTimezone" name="claimedTimezone" list="tzlist" placeholder="America/New_York">
+          <datalist id="tzlist"></datalist>
+
+          <label for="interviewAt">Interview time (for the calendar invite)</label>
+          <input id="interviewAt" name="interviewAt" type="datetime-local">
+
+          <div class="row mt"><button class="btn primary" type="submit">Create verification link</button></div>
+          <p id="formError" class="small" style="color:var(--bad)" hidden></p>
+        </form>
+
+        <div id="created" class="mt" hidden></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">Candidates</h2>
+          <span class="muted small">Updates automatically</span>
+        </div>
+        <table class="mt">
+          <thead><tr><th>Candidate</th><th>Status</th><th>Trust</th><th></th></tr></thead>
+          <tbody id="list"><tr><td colspan="4" class="muted">No verifications yet.</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+  <footer class="privacy">Provenance stores aggregate session counts only: no video, audio, face, voice or keystroke logs. Every report can be deleted with one click.</footer>
+  <script type="module" src="/js/recruiter.js"></script>
+</body>
+</html>

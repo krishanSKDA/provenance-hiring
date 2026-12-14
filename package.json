@@ -1,0 +1,25 @@
+{
+  "name": "provenance",
+  "version": "1.0.0",
+  "description": "Proof-of-authorship for remote technical hiring: a live task generated from the candidate's own repository, plus an explainable trust score.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "demo": "node server.js --demo",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": ["hiring", "identity", "proof-of-work", "github", "claude"],
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
+

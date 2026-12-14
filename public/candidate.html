@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provenance: Proof of work</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◆</span> Provenance</div>
+    <nav>Candidate proof of work</nav>
+  </header>
+
+  <main class="wrap narrow">
+    <div id="loading" class="card"><span class="spinner"></span> Loading…</div>
+    <div id="fatal" class="notice bad" hidden></div>
+
+    <div id="app" hidden>
+      <section class="hero">
+        <h1 id="hello">Hi</h1>
+        <p>Your interviewer uses Provenance to confirm that candidates wrote the code in their portfolio. It takes about 13 minutes: confirm your GitHub account, answer a few quick questions about your repositories, then make one small fix in code from your own repository.</p>
+      </section>
+
+      <ol class="steps">
+        <li data-step="identity">1 · Account</li>
+        <li data-step="brief">2 · Briefing</li>
+        <li data-step="recall">3 · Rapid recall</li>
+        <li data-step="task">4 · Live task</li>
+        <li data-step="done">5 · Done</li>
+      </ol>
+
+      <!-- Step 1: account ownership -->
+      <section id="step-identity" class="card" hidden>
+        <h2>Confirm you control <span class="mono" id="loginLabel"></span></h2>
+        <p class="muted">Anyone can type a famous developer's username. To prove the account is yours, publish this one-time token on it:</p>
+        <p><span class="token" id="token"></span> <button class="btn sm" id="copyToken">Copy</button></p>
+        <ol class="howto">
+          <li>Go to <a href="https://gist.github.com" target="_blank" rel="noopener">gist.github.com</a> and create a <b>public</b> gist with any filename, containing the token. <span class="muted">(Alternatively, paste it into your GitHub profile bio.)</span></li>
+          <li>Come back and click <b>Verify account</b>. You can delete the gist afterwards.</li>
+        </ol>
+        <div id="demoGist" class="notice warn mt" hidden>
+          <b>Demo account.</b> <span class="small">This GitHub account is fictional, so you can't create a real gist for it. This button adds the token to the account's simulated gists; <b>Verify account</b> then runs the normal check.</span>
+          <div class="row mt"><button class="btn sm" id="demoGistBtn">Publish the gist for me (demo)</button></div>
+        </div>
+        <div class="row mt">
+          <button class="btn primary" id="verifyBtn">Verify account</button>
+          <button class="btn ghost small" id="skipBtn">I can't do this now: continue without it</button>
+        </div>
+        <p id="identityMsg" class="small mt" hidden></p>
+      </section>
+
+      <!-- Step 2: briefing -->
+      <section id="step-brief" class="card" hidden>
+        <h2>The task</h2>
+        <ol>
+          <li><b>Rapid recall (about 1 minute).</b> Up to 5 quick questions about your own repositories, such as which file lives in a folder or which package a project uses. You get <b>20 seconds each</b>. Answer from memory; if you don't remember, choose <b>"I don't remember"</b>. That is always better than guessing.</li>
+          <li><b>Live task (10 minutes).</b> You'll see a short function from one of your own public repositories. <b>One line has been changed to introduce a bug.</b> Find it and fix it, then answer one short question about why the code is designed the way it is.</li>
+        </ol>
+        <p class="muted small">If you wrote the code, both parts should feel easy.</p>
+        <div class="notice mt">
+          <b>What we record and what we don't.</b> No camera, microphone, screen recording or keystroke log.
+          We keep only aggregate counts: how much was pasted, how often this window lost focus, and how even your typing rhythm was (one number).
+          Please stay in this window; you shouldn't need to look anything up.
+        </div>
+        <div class="row mt">
+          <button class="btn primary" id="startBtn">Start</button>
+          <span id="startMsg" class="muted small"></span>
+        </div>
+      </section>
+
+      <!-- Step 3: rapid recall -->
+      <section id="step-recall" class="card" hidden>
+        <div id="rcLoading" class="muted"><span class="spinner"></span> <span id="rcLoadingText">Building questions from your repositories (up to about 30 seconds)…</span></div>
+        <div id="rcBody" hidden>
+          <div class="task-head">
+            <div class="muted small">Rapid recall · question <b id="rcIndex"></b> of <b id="rcTotal"></b> · answer from memory</div>
+            <div class="timer" id="rcTimer">0:20</div>
+          </div>
+          <div class="rc-bar"><div id="rcBar"></div></div>
+          <h2 id="rcPrompt" class="rc-prompt"></h2>
+          <div id="rcOptions" class="rc-options"></div>
+          <div class="row mt">
+            <button class="btn ghost" id="rcDontKnow">I don't remember <kbd>0</kbd></button>
+            <span class="muted small">Keys <kbd>1</kbd>–<kbd>4</kbd> pick an answer.</span>
+          </div>
+        </div>
+        <p id="rcMsg" class="small mt" hidden></p>
+      </section>
+
+      <!-- Step 4: live task -->
+      <section id="step-task" hidden>
+        <div class="card">
+          <div class="task-head">
+            <div>
+              <div class="muted small">From your repository</div>
+              <h2 style="margin:0" class="mono" id="taskRepo"></h2>
+            </div>
+            <div class="timer" id="timer">10:00</div>
+          </div>
+          <div class="notice warn mt" id="taskHint"></div>
+        </div>
+
+        <div class="card">
+          <div class="filebar" id="fileBar"></div>
+          <div class="editor">
+            <div class="gutter" id="gutter"></div>
+            <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Code editor"></textarea>
+          </div>
+
+          <label for="explanation" id="questionLabel" style="font-size:.95rem;color:var(--text);margin-top:1.1rem"></label>
+          <textarea id="explanation" rows="4" placeholder="2 or 3 sentences, in your own words."></textarea>
+
+          <div class="row mt">
+            <button class="btn primary" id="submitBtn">Submit</button>
+            <button class="btn ghost" id="resetBtn" title="Restore the snippet as it was first shown">Reset code</button>
+            <span id="submitMsg" class="muted small"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 5: done -->
+      <section id="step-done" class="card" hidden>
+        <h2>Submitted. Thank you!</h2>
+        <p>Your result has been sent to your interviewer. You can now delete the verification gist or remove the token from your bio.</p>
+        <p class="muted small">No camera, microphone or biometric data was collected during this session.</p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/js/candidate.js"></script>
+</body>
+</html>
