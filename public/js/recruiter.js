@@ -18,7 +18,7 @@ async function health() {
   try {
     const h = await api('/api/health');
     const parts = [
-      h.llm.state === 'disabled' ? 'Claude is off, using rule-based grading' : `Grading with Claude (${h.llm.model})`,
+      h.llm.state === 'disabled' ? 'No OpenAI key, using rule-based grading' : `Grading with OpenAI ${h.llm.model}`,
       h.githubToken ? 'GitHub token set' : 'No GitHub token (60 requests an hour)',
     ];
     $('#health').textContent = parts.join('. ');

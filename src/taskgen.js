@@ -1,9 +1,9 @@
 // Builds a short live task from a file the candidate committed to in their own repository:
-// Claude picks a function and injects one realistic bug; a deterministic mutator is the fallback.
+// The LLM picks a function and injects one realistic bug; a deterministic mutator is the fallback.
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getRepos, getTree, getFileRaw, getRepoCommits } from './github.js';
-import { structured } from './llm.js';
+import { structured, llmLabel } from './llm.js';
 
 export const TIME_LIMIT_SEC = 600;
 
@@ -86,7 +86,7 @@ function buildTask(lines, { start, end, bugLine, buggyLine, ...rest }) {
   };
 }
 
-async function claudeTask(lines, meta) {
+async function llmTask(lines, meta) {
   const numbered = lines.map((l, i) => `${String(i + 1).padStart(4)}| ${l}`).join('\n');
   const out = await structured(TaskSchema, {
     system: TASK_SYSTEM,
@@ -108,7 +108,8 @@ async function claudeTask(lines, meta) {
     end: e,
     bugLine: b,
     buggyLine: buggy,
-    generator: 'claude',
+    generator: 'llm',
+    generatorLabel: llmLabel(),
     functionName: out.function_name,
     bugDescription: out.bug_description,
     hint: out.symptom_hint,
@@ -183,7 +184,7 @@ export async function generateTask(v) {
   const lines = content.split('\n');
   const meta = { repo: repo.full_name, path: file.path, language: EXT_LANG[extOf(file.path)] };
 
-  const task = (await claudeTask(lines, meta)) ?? fallbackTask(lines, meta, v.id);
+  const task = (await llmTask(lines, meta)) ?? fallbackTask(lines, meta, v.id);
   if (!task) throw new Error(`Could not build a task from ${meta.repo}/${meta.path}.`);
   return {
     ...task,

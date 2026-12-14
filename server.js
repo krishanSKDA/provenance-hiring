@@ -341,6 +341,6 @@ app.get('/r/:id', (_req, res) => res.sendFile(path.join(here, 'public', 'report.
 
 app.listen(PORT, () => {
   console.log(`Provenance running at ${BASE_URL}${DEMO ? '  [DEMO MODE: @ada-demo and @quick-hire-dev are simulated]' : ''}`);
-  console.log(`  Claude model: ${llmStatus().model}${llmStatus().state === 'disabled' ? ' (disabled)' : ''}`);
+  console.log(`  AI model: OpenAI ${llmStatus().model}${llmStatus().state === 'disabled' ? ' (off: set OPENAI_API_KEY in .env)' : ''}`);
   console.log(`  GitHub token: ${process.env.GITHUB_TOKEN ? 'yes' : 'no (60 requests/hour limit)'}`);
 });

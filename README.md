@@ -20,7 +20,7 @@ The recruiter creates a verification (name, GitHub username, stated location). T
 | **1. Account ownership** | Does the candidate control the GitHub account they claim? | A one-time token must appear in a public gist or the profile bio. It works like DNS TXT verification, for developers. No OAuth app or password is involved. |
 | **2. History integrity** | Was the profile assembled or faked? | Account age, ratio of forks to original repos, repos bulk-created on one day, commits linked to the account, **rewritten or backdated history** (many commits with one committer timestamp but author dates months apart), and **commit timezone compared with the stated location**. The UTC offset comes from each commit's raw `Date:` header, which the REST API normalizes away. |
 | **3. Rapid recall** | Do they *remember* their own code, or are they looking it up? | Up to 5 multiple-choice questions, 20 seconds each, built from the candidate's own repositories: which package a project depends on, which file lives in a folder, which function a file defines, which repository holds a path, which commit belongs to a repository. **Every decoy is real material from the candidate's own code** (files from other folders, functions from other files, their other repositories and commits) and matches the answer's naming style, so the right answer never stands out. The server hands out one question at a time and times each answer itself. The author answers in seconds; an impostor guesses wrong or slows down to search. "I don't remember" is always allowed and costs nothing, so wrong picks read as guessing. |
-| **4. Live authorship task** | Did they actually write this code? | Provenance picks a source file **the candidate committed to** in their own repo. Claude chooses a function and injects **one realistic bug**, then writes a symptom-style hint and a "why is it designed this way?" question. The candidate has 10 minutes. The real author finds it quickly; someone with a borrowed profile doesn't. |
+| **4. Live authorship task** | Did they actually write this code? | Provenance picks a source file **the candidate committed to** in their own repo. An OpenAI model (default `gpt-6-luna`, the cheapest current text model) chooses a function and injects **one realistic bug**, then writes a symptom-style hint and a "why is it designed this way?" question. The candidate has 10 minutes. The real author finds it quickly; someone with a borrowed profile doesn't. |
 | **5. Session integrity** | Were they coached, or were they pasting? | Aggregate browser signals only: paste volume, text inserted without keystrokes (automation), focus loss and time away, and **typing-rhythm variation**, one number that exposes scripted input. |
 
 **Trust score:** the score starts at 50, and every signal adds or subtracts a stated number of points with a plain-language reason. For example, *"+30 Fixed the injected bug in their own code in 2.1 min"* or *"−12 Commits come from UTC+09:00, but the candidate claims America/New_York"*. The bands are Verified (75 or more), Needs review (50–74) and High risk (under 50). The score stays *Provisional* until every layer is complete. **Verified also requires proof of account control:** a high score without it is capped at Needs review, and the report says why.
@@ -42,9 +42,9 @@ The recruiter creates a verification (name, GitHub username, stated location). T
 
 ### Robust by design
 
-- **Deterministic checks win when they are conclusive.** If the bug line is restored exactly, it counts as fixed, whatever the LLM says. Claude is used for alternative fixes and for grading the explanation.
+- **Deterministic checks win when they are conclusive.** If the bug line is restored exactly, it counts as fixed, whatever the model says. The model judges alternative fixes and grades the explanation, and every answer is validated against a schema before it is used.
 - **Prompt-injection safe.** Candidate code and text are passed to the grader as data, and the system prompt tells it never to follow instructions inside them.
-- **Works without an API key.** If Claude is unavailable, a deterministic mutator (for example `>` to `>=` or `&&` to `||`) builds the task, aligned to the enclosing function, and a heuristic grades the explanation. The report says which method was used.
+- **Works without an API key.** If no OpenAI key is set (or the model is unavailable), a deterministic mutator (for example `>` to `>=` or `&&` to `||`) builds the task, aligned to the enclosing function, and a heuristic grades the explanation. The report says which method was used.
 
 ## Run it
 
@@ -52,7 +52,7 @@ Requires Node 20 or later.
 
 ```bash
 npm install
-cp .env.example .env      # add GITHUB_TOKEN (recommended) and ANTHROPIC_API_KEY (optional)
+cp .env.example .env      # add GITHUB_TOKEN (recommended) and OPENAI_API_KEY (optional)
 npm start                 # http://localhost:3000
 npm run demo              # demo mode: works offline, no tokens needed (see below)
 npm test                  # offline tests for grading, scoring, recall, demo mode and integrations
@@ -73,7 +73,8 @@ npm test                  # offline tests for grading, scoring, recall, demo mod
 
 | Variable | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY` | Claude for task generation and grading (default model `claude-opus-5-5`). Optional. You can also use `ant auth login`. |
+| `OPENAI_API_KEY` | OpenAI key for task generation and grading. Optional. |
+| `OPENAI_MODEL` | Defaults to `gpt-6-luna` ($0.10 / $0.50 per million input / output tokens). Any chat model works; one without Structured Outputs automatically falls back to JSON mode. |
 | `GITHUB_TOKEN` | A no-scope token raises the GitHub limit from 60 to 5,000 requests/hour. One verification uses about 15 requests. |
 | `ATS_WEBHOOK_URL` | Optional URL to POST to when a candidate completes. |
 | `PUBLIC_URL` | The base URL used in candidate links and invites. |
@@ -113,20 +114,20 @@ public/            no-build frontend (recruiter console, candidate flow, report)
 server.js          Express routes, background jobs
 src/github.js      GitHub REST + .patch timezone extraction + ownership check
 src/signals.js     history-integrity signals
-src/taskgen.js     file selection, Claude task generation, deterministic fallback
+src/taskgen.js     file selection, LLM task generation, deterministic fallback
 src/recall.js      rapid recall questions with own-code decoys, answer statistics
 src/demo.js        demo mode: fictional GitHub accounts answered at the HTTP layer
 demo/repos/        source code of the fictional developer's project
-src/grader.js      deterministic and Claude grading (structured JSON output)
+src/grader.js      deterministic and LLM grading (structured JSON output)
 src/trust.js       explainable trust score
 src/integrations.js  .ics, badge, ATS webhook
-src/llm.js         Claude wrapper (structured outputs, refusal fallback, graceful degradation)
+src/llm.js         OpenAI wrapper (strict JSON schema, JSON-mode fallback, zod validation, graceful degradation)
 ```
 
 ## Known limitations (and next steps)
 
 - **The original file is public.** An impostor could diff against GitHub on a second device. Focus-loss tracking catches lookups on the same machine, and the design question tests *why*, not *what*. Next step: generate tasks from private-repo files through a GitHub App install.
-- Some recall questions can be narrowed down by topic (a `rules/` path probably belongs to the ESLint plugin, not the HTTP client). Answer time still separates recall from reasoning, and the next step is to have Claude rate each question's guessability and drop the easy ones.
+- Some recall questions can be narrowed down by topic (a `rules/` path probably belongs to the ESLint plugin, not the HTTP client). Answer time still separates recall from reasoning, and the next step is to have the model rate each question's guessability and drop the easy ones.
 - The timezone signal has innocent explanations (travel, VPN, a wrong clock). It is weighted as one input and always shown with its reason, never as a verdict.
 - The JSON-file store and the unauthenticated recruiter API are for the hackathon demo only. Production would need SSO for recruiters and a real database.
 - Next: a GitHub OAuth option alongside the gist token, GitLab support, and native Greenhouse and Lever integrations.

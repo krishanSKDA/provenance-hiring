@@ -55,9 +55,9 @@ code, pre, .mono { font-family: var(--mono); font-size: .92em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ---------- Masthead ---------- */
-.topbar { display: flex; align-items: baseline; gap: 2rem; padding: 1.1rem 2rem .9rem; border-bottom: 1px solid var(--rule); }
-.brand { font-weight: 800; font-size: var(--t-lead); letter-spacing: -.02em; }
-.brand .logo { display: none; }
+.topbar { display: flex; align-items: center; gap: 2rem; padding: .9rem 2rem; border-bottom: 1px solid var(--rule); }
+.brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 800; font-size: var(--t-lead); letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
+.brand img { display: block; }
 .topbar nav { color: var(--graphite); font-size: var(--t-small); }
 .topbar nav a { color: inherit; }
 .topbar .spacer { flex: 1; }

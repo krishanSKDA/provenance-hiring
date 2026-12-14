@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Provenance">
+  <g transform="rotate(-7 16 16)">
+    <circle cx="16" cy="16" r="15" fill="#fafbf8"/>
+    <circle cx="16" cy="16" r="13.6" fill="none" stroke="#1b2433" stroke-width="2.6"/>
+    <circle cx="16" cy="16" r="10.2" fill="none" stroke="#1b2433" stroke-width="1"/>
+    <path d="M13.2 21.6V10.4h3.7a3.3 3.3 0 0 1 0 6.6h-3.7" fill="none" stroke="#1b2433" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"/>
+  </g>
+</svg>

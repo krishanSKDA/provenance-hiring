@@ -1,4 +1,4 @@
-// Offline tests for the deterministic core (no GitHub or Claude calls).
+// Offline tests for the deterministic core (no GitHub or OpenAI calls).
 process.env.DISABLE_LLM = '1';
 
 import { test } from 'node:test';

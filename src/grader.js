@@ -1,7 +1,7 @@
-// Grades the live task. Deterministic checks win whenever they are conclusive; Claude judges
+// Grades the live task. Deterministic checks win whenever they are conclusive; the LLM judges
 // alternative fixes and the explanation. Candidate text is treated strictly as data.
 import { z } from 'zod';
-import { structured } from './llm.js';
+import { structured, llmLabel } from './llm.js';
 
 const GradeSchema = z.object({
   fix_correct: z.boolean(),
@@ -88,7 +88,7 @@ ${explanation}
   let fixMethod;
   if (outcome === 'restored' || outcome === 'line_fixed') [fixCorrect, fixMethod] = [true, 'exact match'];
   else if (outcome === 'unchanged') [fixCorrect, fixMethod] = [false, 'exact match'];
-  else if (llm) [fixCorrect, fixMethod] = [llm.fix_correct, 'Claude review'];
+  else if (llm) [fixCorrect, fixMethod] = [llm.fix_correct, `${llmLabel()} review`];
   else [fixCorrect, fixMethod] = [false, 'exact-match check only (the injected line was not restored, and no LLM was available to judge an alternative fix)'];
 
   return {
@@ -97,7 +97,7 @@ ${explanation}
     fixMethod,
     fixReasoning: llm?.fix_reasoning ?? null,
     explanationScore: llm ? Math.max(0, Math.min(5, llm.explanation_score)) : heuristicExplanation(explanation, task.originalSnippet),
-    explanationMethod: llm ? 'Claude review' : 'heuristic',
+    explanationMethod: llm ? `${llmLabel()} review` : 'heuristic',
     explanationFeedback: llm?.explanation_feedback ?? null,
     redFlags: llm?.red_flags ?? [],
     gradedAt: new Date().toISOString(),

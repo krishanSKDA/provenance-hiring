@@ -108,7 +108,7 @@ function liveSection(v) {
     <dl class="kv">
       <dt>Source</dt><dd><a href="${esc(t.fileUrl)}" target="_blank" rel="noopener" class="mono">${esc(t.repo)}/${esc(t.path)}</a>
         ${t.fileAuthoredByCandidate ? '<span class="pill good">candidate committed to this file</span>' : '<span class="pill warn">authorship of this file unconfirmed</span>'}</dd>
-      <dt>Built by</dt><dd>${t.generator === 'claude' ? 'Claude, which chose the function and the bug' : 'Rule-based mutation (Claude was not available)'}</dd>
+      <dt>Built by</dt><dd>${t.generator === 'fallback' ? 'Rule-based mutation (no AI model was available)' : `${esc(t.generatorLabel ?? 'Claude')}, which chose the function and the bug`}</dd>
       <dt>Injected bug</dt><dd>${esc(t.bugDescription)} <span class="muted">Marked with an amber bar below.</span></dd>
       <dt>Hint shown</dt><dd>${esc(t.hint)}</dd>
       ${secs !== null ? `<dt>Time taken</dt><dd>${Math.floor(secs / 60)} min ${secs % 60} s of ${t.timeLimitSec / 60} min</dd>` : ''}
